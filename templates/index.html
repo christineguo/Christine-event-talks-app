@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Intelligence Dashboard</title>
+    <meta name="description" content="Stay updated with the latest Google Cloud BigQuery releases. Filter, search, and share release updates directly to Twitter/X.">
+    <!-- Google Fonts: Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons (standard free solid/brands) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dark-theme">
+    <!-- Decorative background elements -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-glow bg-glow-3"></div>
+
+    <div class="app-container">
+        <!-- Top Header Navigation -->
+        <header class="app-header">
+            <div class="header-logo">
+                <div class="logo-icon-wrapper">
+                    <i class="fa-solid fa-database logo-icon"></i>
+                    <span class="pulse-indicator"></span>
+                </div>
+                <div class="logo-text">
+                    <h1>BigQuery</h1>
+                    <span class="sub-logo">Release Intelligence</span>
+                </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="header-stats" id="headerStats">
+                <div class="stat-item">
+                    <span class="stat-value" id="statTotal">-</span>
+                    <span class="stat-label">Total Updates</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="statFeatures">-</span>
+                    <span class="stat-label">Features</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="statIssues">-</span>
+                    <span class="stat-label">Issues</span>
+                </div>
+            </div>
+
+            <!-- Actions (Search & Refresh) -->
+            <div class="header-actions">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="searchInput" placeholder="Search releases..." autocomplete="off">
+                    <button id="clearSearch" class="clear-search-btn" style="display:none;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <button id="refreshBtn" class="btn btn-primary btn-refresh">
+                    <i class="fa-solid fa-arrows-rotate refresh-spinner" id="refreshSpinner"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Category Filtering -->
+        <nav class="filters-nav">
+            <div class="filter-group" id="categoryFilters">
+                <button class="filter-btn active" data-category="all">
+                    All Updates <span class="badge" id="badgeAll">0</span>
+                </button>
+                <button class="filter-btn" data-category="Feature">
+                    <span class="indicator feature"></span> Features <span class="badge" id="badgeFeature">0</span>
+                </button>
+                <button class="filter-btn" data-category="Announcement">
+                    <span class="indicator announcement"></span> Announcements <span class="badge" id="badgeAnnouncement">0</span>
+                </button>
+                <button class="filter-btn" data-category="Issue">
+                    <span class="indicator issue"></span> Issues <span class="badge" id="badgeIssue">0</span>
+                </button>
+                <button class="filter-btn" data-category="Resolved">
+                    <span class="indicator resolved"></span> Resolved <span class="badge" id="badgeResolved">0</span>
+                </button>
+                <button class="filter-btn" data-category="Deprecated">
+                    <span class="indicator deprecated"></span> Deprecated <span class="badge" id="badgeDeprecated">0</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content Feed Area -->
+        <main class="feed-main">
+            <!-- Loading Skeleton State -->
+            <div id="loadingState" class="grid-layout">
+                <!-- 6 skeleton cards -->
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+            </div>
+
+            <!-- Empty / Search Not Found State -->
+            <div id="emptyState" class="empty-state" style="display: none;">
+                <div class="empty-illustration">
+                    <i class="fa-solid fa-binoculars"></i>
+                </div>
+                <h3>No Release Notes Found</h3>
+                <p>We couldn't find any updates matching your search terms or filters. Try adjusting your query or category selection.</p>
+                <button id="resetFiltersBtn" class="btn btn-secondary">Clear Filters</button>
+            </div>
+
+            <!-- Error State -->
+            <div id="errorState" class="error-state" style="display: none;">
+                <div class="error-icon-wrapper">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3>Failed to Load Release Notes</h3>
+                <p id="errorMessage">There was an issue fetching the BigQuery feed. Google's server might be temporarily down or slow to respond.</p>
+                <button id="retryBtn" class="btn btn-accent">
+                    <i class="fa-solid fa-rotate-right"></i> Try Again
+                </button>
+            </div>
+
+            <!-- Active Feed Container -->
+            <div id="feedGrid" class="grid-layout" style="display: none;">
+                <!-- Feed cards will be dynamically injected here -->
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>BigQuery Release Notes parsed from official Google Cloud RSS feed.</p>
+            <p>Built with <i class="fa-solid fa-heart text-accent"></i> in Flask, HTML5, CSS3, & vanilla JavaScript.</p>
+        </footer>
+    </div>
+
+    <!-- Twitter/X Compose Modal -->
+    <div id="tweetModal" class="modal-backdrop" style="display: none;">
+        <div class="modal-container">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <i class="fa-brands fa-x-twitter modal-title-icon"></i>
+                    <h2>Tweet Composer</h2>
+                </div>
+                <button id="closeModalBtn" class="close-modal-btn">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <!-- Tweet Mockup / Preview Panel -->
+                <div class="tweet-preview-section">
+                    <span class="preview-label">LIVE PREVIEW</span>
+                    <div class="tweet-card-mockup">
+                        <div class="mockup-header">
+                            <div class="mockup-avatar">
+                                <i class="fa-solid fa-user"></i>
+                            </div>
+                            <div class="mockup-user-info">
+                                <span class="mockup-display-name">You</span>
+                                <span class="mockup-username">@yourhandle • Just now</span>
+                            </div>
+                            <i class="fa-brands fa-x-twitter mockup-twitter-logo"></i>
+                        </div>
+                        <div class="mockup-body">
+                            <p id="tweetPreviewText">This is where your tweet content will appear...</p>
+                        </div>
+                        <div class="mockup-footer">
+                            <span class="mockup-action-btn"><i class="fa-regular fa-comment"></i> 0</span>
+                            <span class="mockup-action-btn"><i class="fa-solid fa-retweet"></i> 0</span>
+                            <span class="mockup-action-btn"><i class="fa-regular fa-heart"></i> 0</span>
+                            <span class="mockup-action-btn"><i class="fa-regular fa-chart-bar"></i> 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Editing Area -->
+                <div class="tweet-editor-section">
+                    <label for="tweetTextArea">Edit your post content:</label>
+                    <div class="textarea-wrapper">
+                        <textarea id="tweetTextArea" rows="6" maxlength="500" placeholder="What's happening?"></textarea>
+                    </div>
+                    
+                    <!-- Quick Tag Adders -->
+                    <div class="quick-tags">
+                        <span class="quick-tag-label">Add Tags:</span>
+                        <button class="tag-chip" data-tag="#BigQuery">#BigQuery</button>
+                        <button class="tag-chip" data-tag="#GCP">#GCP</button>
+                        <button class="tag-chip" data-tag="#GoogleCloud">#GoogleCloud</button>
+                        <button class="tag-chip" data-tag="#DataEngineering">#DataEngineering</button>
+                    </div>
+
+                    <!-- Editor Footer with Character Counter -->
+                    <div class="editor-footer">
+                        <div class="char-counter-wrapper">
+                            <svg class="progress-ring" width="36" height="36">
+                                <circle class="progress-ring-bg" stroke="#1f2937" stroke-width="3" fill="transparent" r="14" cx="18" cy="18"/>
+                                <circle class="progress-ring-indicator" id="charProgress" stroke="#3b82f6" stroke-width="3" fill="transparent" r="14" cx="18" cy="18"/>
+                            </svg>
+                            <span id="charCount">280</span>
+                        </div>
+                        <span id="charCountWarning" class="char-warning-msg">Character limit exceeded for a single tweet!</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="copyTweetBtn" class="btn btn-secondary">
+                    <i class="fa-regular fa-copy"></i> Copy Text
+                </button>
+                <button id="postTweetBtn" class="btn btn-accent btn-tweet-submit">
+                    <i class="fa-brands fa-x-twitter"></i> Post to Twitter
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast System -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Main JavaScript Application -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
